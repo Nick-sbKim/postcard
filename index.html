@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오마이택시 엽서 출력 시스템</title>
+    
+    <link href="https://hangeul.pstatic.net/hangeul_static/css/nanum-square.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&family=Gaegu&family=Gowun+Dodum&family=Nanum+Pen+Script&family=Sunflower:wght@500&family=Yeon+Sung&display=swap" rel="stylesheet">
+    
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+    <style>
+        /* 전역 설정 및 레이아웃 */
+        * { font-family: 'NanumSquare', sans-serif !important; margin: 0; padding: 0; box-sizing: border-box; }
+        .f-card-content, .msg-area-shared, .footer-shared, .info-shared, .date-shared { font-family: inherit !important; } 
+
+        body { background-color: #eef2f5; padding: 40px; display: flex; flex-direction: column; align-items: center; user-select: none; min-height: 100vh; }
+        .container { width: 100%; max-width: 900px; background: white; padding: 50px; border-radius: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.06); margin-left: -150px; position: relative; z-index: 10; }
+        
+        .step-nav { display: flex; gap: 10px; margin-bottom: 50px; }
+        .step-indicator { flex: 1; text-align: center; padding: 22px; color: #bbb; font-weight: 800; border-radius: 15px; background: #f8f9fa; font-size: 22px; }
+        .step-indicator.active { background: #2c3e50; color: #fff; }
+        
+        h2 { margin: 0 0 15px 0; color: #222; font-size: 30px; font-weight: 900; letter-spacing: -1px; }
+        .form-group { margin-bottom: 40px; }
+        label { display: block; font-weight: 900; margin-bottom: 15px; color: #111; font-size: 24px; }
+        input, textarea { width: 100%; padding: 22px; border: 3px solid #cbd5e1; border-radius: 18px; font-size: 22px; font-weight: 700; background-color: #f0f7ff; color: #333; outline: none; }
+        textarea { height: 180px; resize: none; line-height: 1.5; }
+        
+        .char-counter-wrap { text-align: right; margin-top: 5px; color: #e67e22; font-weight: bold; font-size: 18px; }
+        .template-grid, .font-grid { display: grid; grid-template-columns: repeat(1, 1fr); gap: 20px; margin-bottom: 35px; }
+        .bg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 35px; }
+        .template-card, .bg-card, .font-card { padding: 25px; border-radius: 20px; cursor: pointer; border: 4px solid transparent; transition: all 0.25s ease; background: #fcfcfc; box-shadow: 0 5px 10px rgba(0,0,0,0.03); min-height: 110px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+        .selected { border-color: #ffb300 !important; background-color: #fff8e1 !important; transform: translateY(-3px); box-shadow: 0 8px 15px rgba(255, 179, 0, 0.2); }
+        
+        .btn-group { display: flex; justify-content: space-between; margin-top: 50px; }
+        button { padding: 22px 45px; font-size: 20px; font-weight: 900; border-radius: 18px; border: none; cursor: pointer; transition: 0.2s; }
+        .btn-next { background: #2c3e50; color: white; }
+        .btn-prev { background: #e0e0e0; color: #555; }
+
+        /* 미리보기 플로팅 */
+        .floating-preview-wrap {
+            position: fixed; top: 40px; right: 40px; z-index: 999;
+            background: white; padding: 15px; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); border: 3px solid #2c3e50;
+        }
+        .drag-handle { text-align: center; font-weight: 900; color: white; margin-bottom: 10px; font-size: 16px; background: #2c3e50; padding: 10px; border-radius: 10px; cursor: move; }
+
+        /* 엽서 디자인 설정 */
+        .postcard-shared { 
+            width: 160mm; height: 80mm; background-color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 4mm 12mm 4mm 12mm; position: relative; overflow: hidden;
+        }
+
+        .logo-right-wrap {
+            position: absolute; top: 5mm; right: 8mm; width: 40mm; height: 5mm; 
+            background-image: url('image_a595ef.png'); background-size: contain; background-repeat: no-repeat; background-position: right center;
+            filter: grayscale(100%) opacity(0.4); z-index: 20; pointer-events: none;
+        }
+
+        .msg-area-shared { width: 95%; line-height: 1.5; text-align: left; transform: rotate(-0.5deg); flex: 1; display: flex; align-items: center; word-break: keep-all; margin-top: 0; z-index: 10; }
+        .footer-shared { width: 100%; text-align: center; margin-top: 1px; z-index: 10; }
+        .date-shared { opacity: 1.0; margin-bottom: 4px; color: #000; }
+        .info-shared { white-space: nowrap; font-weight: normal; color: #000; }
+        .spacer { margin: 0 15px; }
+
+        /* 디자인 테두리 귀퉁이 문양 */
+        .bg-style-2 { border: 1px solid #192a56; box-shadow: inset 0 0 0 3px #192a56; }
+        .bg-style-2::before, .bg-style-2::after { content: '◈'; position: absolute; color: #192a56; font-size: 18px; font-weight: bold; z-index: 5; }
+        .bg-style-2::before { top: 5px; left: 5px; } .bg-style-2::after { bottom: 5px; right: 5px; }
+
+        .bg-style-3 { border: 2px solid #5d4037; }
+        .bg-style-3::before, .bg-style-3::after { content: ''; position: absolute; width: 25px; height: 25px; background-image: radial-gradient(#5d4037 2px, transparent 2px); background-size: 6px 6px; z-index: 5; }
+        .bg-style-3::before { top: 5px; left: 5px; } .bg-style-3::after { bottom: 5px; right: 5px; }
+
+        .bg-style-5 { border: 2px solid #333; }
+        .bg-style-5::before, .bg-style-5::after { content: ''; position: absolute; width: 20px; height: 20px; border: 4px double #333; z-index: 5; }
+        .bg-style-5::before { top: 5px; left: 5px; border-right: none; border-bottom: none; } .bg-style-5::after { bottom: 5px; right: 5px; border-left: none; border-top: none; }
+
+        .bg-style-6 { border: 1px solid #7f8c8d; box-shadow: 0 0 0 4px white, 0 0 0 5px #7f8c8d; }
+        .bg-style-6::before, .bg-style-6::after { content: ''; position: absolute; width: 12px; height: 12px; border: 2px solid #7f8c8d; z-index: 5; }
+        .bg-style-6::before { top: -10px; left: -10px; border-right: none; border-bottom: none; } .bg-style-6::after { bottom: -10px; right: -10px; border-left: none; border-top: none; }
+
+        .f1 { font-family: 'Nanum Pen Script', cursive !important; } .f3 { font-family: 'Sunflower', sans-serif !important; } .f4 { font-family: 'East Sea Dokdo', cursive !important; } .f5 { font-family: 'Yeon Sung', cursive !important; } 
+
+        .step-screen { display: none; }
+        .step-screen.active { display: block; }
+
+        /* 인쇄 설정 */
+        #print-section { display: none; }
+        @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            body > *:not(#print-section) { display: none !important; }
+            #print-section { display: flex !important; flex-direction: column; align-items: center; justify-content: flex-start; width: 210mm; height: 297mm; background: white !important; padding-top: 15mm; }
+            @page { size: A4; margin: 0; }
+            .print-unit { 
+                width: 160.5mm; height: 80.5mm; display: flex; justify-content: center; align-items: center;
+                border: 0.8pt dashed #bbb; background: white !important; margin-bottom: 0;
+                box-sizing: border-box;
+            }
+            .print-unit + .print-unit { border-top: none; }
+            .postcard-print { width: 160mm; height: 80mm; border: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="step-nav">
+        <div class="step-indicator active" id="ind-1">1. 정보입력</div>
+        <div class="step-indicator" id="ind-2">2. 메시지</div>
+        <div class="step-indicator" id="ind-3">3. 디자인</div>
+        <div class="step-indicator" id="ind-4">4. 글씨체</div>
+    </div>
+
+    <div id="step-1" class="step-screen active">
+        <h2>양도인의 정보를 입력해주세요.</h2>
+        <div class="form-group"><label>1. 양도인 성함</label><input type="text" id="input-name" placeholder="예: 홍길동" oninput="updateLivePreview()"></div>
+        <div class="form-group"><label>2. 차량 번호</label><input type="text" id="input-car" placeholder="예: 서울34바1234" oninput="updateLivePreview()"></div>
+        <div class="form-group"><label>3. 운행 년수</label><input type="number" id="input-period" placeholder="예: 35" oninput="updateLivePreview()"></div>
+        <div class="btn-group" style="justify-content: flex-end;"><button class="btn-next" onclick="goToStep(2)">다음 단계</button></div>
+    </div>
+
+    <div id="step-2" class="step-screen">
+        <h2>마음에 드는 문장을 고르세요.</h2>
+        <div class="template-grid">
+            <div class="template-card theme-5" onclick="handleTemplateClick(6, this)"><span class="t-title">🏠 가족의 소중한 유산</span><span class="t-body" id="tpl-6-preview"></span></div>
+            <div class="template-card theme-1" onclick="handleTemplateClick(0, this)"><span class="t-title">🔰 무사고의 동반자</span><span class="t-body" id="tpl-0-preview"></span></div>
+            <div class="template-card theme-2" onclick="handleTemplateClick(1, this)"><span class="t-title">👨‍👩‍👧‍👦 가족의 기둥</span><span class="t-body" id="tpl-1-preview"></span></div>
+            <div class="template-card theme-3" onclick="handleTemplateClick(2, this)"><span class="t-title">🤝 친구 같은 정든 차</span><span class="t-body" id="tpl-2-preview"></span></div>
+            <div class="template-card theme-4" onclick="handleTemplateClick(3, this)"><span class="t-title">💰 인생의 보물</span><span class="t-body" id="tpl-3-preview"></span></div>
+            <div class="template-card theme-6" onclick="handleTemplateClick(5, this)"><span class="t-title">🕊️ 성실의 훈장</span><span class="t-body" id="tpl-5-preview"></span></div>
+        </div>
+        <textarea id="message-area" maxlength="200" oninput="updateLivePreview()" placeholder="내용을 200자 이내로 입력해주세요."></textarea>
+        <div class="char-counter-wrap"><span id="char-count">0/200자</span></div>
+        <div class="btn-group"><button class="btn-prev" onclick="goToStep(1)">이전</button><button class="btn-next" onclick="goToStep(3)">디자인 선택</button></div>
+    </div>
+
+    <div id="step-3" class="step-screen">
+        <h2>디자인을 선택하세요</h2>
+        <div class="bg-grid">
+            <div class="bg-card bg-style-2 selected" onclick="handleBgClick('bg-style-2', this)">🏛️ 네이비 ◈</div>
+            <div class="bg-card bg-style-3" onclick="handleBgClick('bg-style-3', this)">🏮 전통 격자</div>
+            <div class="bg-card bg-style-5" onclick="handleBgClick('bg-style-5', this)">🧵 청실홍실</div>
+            <div class="bg-card bg-style-6" onclick="handleBgClick('bg-style-6', this)">📐 슬레이트</div>
+        </div>
+        <div class="btn-group"><button class="btn-prev" onclick="goToStep(2)">이전</button><button class="btn-next" onclick="goToStep(4)">글씨체 확인하기</button></div>
+    </div>
+
+    <div id="step-4" class="step-screen">
+        <h2>글씨체를 고르고 인쇄하세요</h2>
+        <div class="font-grid">
+            <div class="font-card selected" onclick="handleFontClick('f5', this)"><div class="f-card-content f5"></div></div>
+            <div class="font-card" onclick="handleFontClick('f1', this)"><div class="f-card-content f1"></div></div>
+            <div class="font-card" onclick="handleFontClick('f3', this)"><div class="f-card-content f3"></div></div>
+            <div class="font-card" onclick="handleFontClick('f4', this)"><div class="f-card-content f4"></div></div>
+        </div>
+        <div class="btn-group">
+            <button class="btn-prev" onclick="goToStep(3)">이전</button>
+            <button onclick="printNow()" style="background:#e67e22; color:white;">인쇄하기</button>
+        </div>
+    </div>
+</div>
+
+<div class="floating-preview-wrap" id="drag-container">
+    <div class="drag-handle" id="drag-header">↕ 마우스 이동 (실제 인쇄 크기)</div>
+    <div class="postcard-shared bg-style-2" id="live-postcard">
+        <div class="logo-right-wrap"></div>
+        <div id="live-msg" class="msg-area-shared f5">내용을 입력해주세요.</div>
+        <div id="live-footer" class="footer-shared f5">
+            <div class="date-shared">2026년 어느 날</div>
+            <div class="info-shared">차량번호 <span class="spacer"></span> 양도인 성함</div>
+        </div>
+    </div>
+</div>
+
+<div id="print-section">
+    <div class="print-unit" id="pu1"></div>
+    <div class="print-unit" id="pu2"></div>
+    <div class="print-unit" id="pu3"></div>
+</div>
+
+<script>
+    var currentFont = 'f5', currentBg = 'bg-style-2', currentYear = new Date().getFullYear();
+    var rawTemplates = [
+        "지난 {YEAR}년이라는 세월 동안 제 곁을 묵묵히 지켜준 소중한 차량입니다. 정든 차를 떠나보내려니 아쉬운 마음이 크지만, 정말 좋은 분이 이 차의 새 주인이 되었으면 좋겠습니다. 새 주인분의 앞날에 늘 안전과 행운이 가득하시길 진심으로 응원합니다!",
+        "이 면허와 차량은 지난 {YEAR}년 동안 우리 가족을 책임져준 고마운 보물입니다. 제 손때 묻은 차라 마음 한구석이 찡하지만, 정말 좋은 분을 만나 더 아껴주실 거라 믿습니다. 새로운 길 위에서 늘 건강하시고 대박 나시기를 기쁜 마음으로 응원하겠습니다!",
+        "강산이 변하는 {YEAR}년의 시간 동안 친구처럼 지내온 정든 차입니다. 이제 핸들을 넘겨드리려니 아쉬움이 앞서지만, 정말 믿음직한 분을 만나게 된다면 참 행복할 것 같습니다. 이 차와 함께하시는 매 순간마다 안전운전 하시고 꽃길만 가득하시길 진심으로 응원합니다.",
+        "지난 {YEAR}년, 성실함 하나로 달려온 제 인생의 일부와도 같은 차량입니다. 그동안 저를 지켜준 이 차의 좋은 기운이 양수하시는 분께도 고스란히 전해지길 바랍니다. 정말 훌륭한 분께 이 차를 인도해 드릴 수 있다면 큰 기쁨이겠습니다. 새 주인분의 도전을 진심으로 응원합니다!",
+        "{YEAR}년이라는 시간 동안 큰 사고 없이 저의 든든한 발이 되어준 고마운 동반자입니다. 정든 핸들을 놓으려니 아쉽지만, 이제 정말 좋은 주인분을 만나 훌륭한 파트너가 되어줄 거라 확신합니다. 마음 든든한 동반자가 되어주길 바라는 마음으로 이 차를 보냅니다. 새로운 출발선에서 사장님의 성공을 진심으로 응원합니다.",
+        "청춘을 바쳐 {YEAR}년 동안 함께 달려온 이 차는 저에게 단순한 이동 수단 이상의 의미였습니다. 헤어짐이 못내 아쉽지만, 정말 좋은 분께 이 좋은 기운을 나누어 드릴 수 있다면 참 좋겠습니다. 새 주인분의 인생 2막이 이 차량과 함께 더욱 빛나기를 진심으로 응원합니다.",
+        "이 차량은 저희 가족분께서 지난 {YEAR}년 동안 정성을 다해 운행하시던 소중한 유산입니다. 가족의 생계를 책임졌던 성실함이 깃든 차라 저희에게는 의미가 깊습니다. 이제 정든 차를 떠나보내며 정말 좋은 주인분을 만나 이 좋은 기운이 잘 전달되었으면 좋겠습니다. 늘 응원하겠습니다."
+    ];
+
+    /* 드래그 설정 */
+    var dragItem = document.getElementById("drag-container");
+    var dragHandle = document.getElementById("drag-header");
+    var active = false, currentX, currentY, initialX, initialY, xOffset = 0, yOffset = 0;
+    dragHandle.addEventListener("mousedown", dragStart);
+    document.addEventListener("mousemove", drag);
+    document.addEventListener("mouseup", dragEnd);
+    function dragStart(e) { initialX = e.clientX - xOffset; initialY = e.clientY - yOffset; if (e.target === dragHandle) active = true; }
+    function drag(e) { if (active) { e.preventDefault(); currentX = e.clientX - initialX; currentY = e.clientY - initialY; xOffset = currentX; yOffset = currentY; setTranslate(currentX, currentY, dragItem); } }
+    function setTranslate(xPos, yPos, el) { el.style.left = (40 + xPos) + "px"; el.style.top = (40 + yPos) + "px"; }
+    function dragEnd() { active = false; }
+
+    function goToStep(s) {
+        document.querySelectorAll('.step-screen').forEach(el => el.classList.remove('active'));
+        document.getElementById('step-' + s).classList.add('active');
+        document.querySelectorAll('.step-indicator').forEach(el => el.classList.remove('active'));
+        document.getElementById('ind-' + s).classList.add('active');
+        if(s === 2) handleStep1Update();
+        updateLivePreview();
+    }
+    function handleStep1Update() {
+        var y = document.getElementById('input-period').value || "35";
+        var greeting = "이 면허를 양수하시는 분에게!\n\n";
+        rawTemplates.forEach((t, i) => {
+            var target = document.getElementById('tpl-' + i + '-preview');
+            if(target) target.innerText = greeting + t.replace(/{YEAR}/g, y);
+        });
+    }
+    function handleTemplateClick(i, el) {
+        document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+        el.classList.add('selected');
+        var fullText = document.getElementById('tpl-' + i + '-preview').innerText;
+        document.getElementById('message-area').value = fullText.split('\n\n')[1];
+        updateLivePreview();
+    }
+    function handleBgClick(b, el) { currentBg = b; document.querySelectorAll('.bg-card').forEach(c => c.classList.remove('selected')); el.classList.add('selected'); updateLivePreview(); }
+    function handleFontClick(f, el) { currentFont = f; document.querySelectorAll('.font-card').forEach(c => c.classList.remove('selected')); el.classList.add('selected'); updateLivePreview(); }
+
+    function calculateFinalSize(text, fontClass) {
+        var hidden = document.createElement('div');
+        hidden.style.visibility = 'hidden'; hidden.style.position = 'absolute'; hidden.style.width = '160mm';
+        hidden.className = "postcard-shared";
+        var msg = document.createElement('div');
+        msg.className = "msg-area-shared " + fontClass;
+        msg.style.fontSize = '15pt'; msg.style.lineHeight = '1.5';
+        msg.innerText = "이 면허를 양수하시는 분에게!\n\n" + text;
+        hidden.appendChild(msg);
+        document.body.appendChild(hidden);
+        var s = 15; 
+        while (msg.scrollHeight > 280 && s > 11) { s -= 0.5; msg.style.fontSize = s + 'pt'; }
+        document.body.removeChild(hidden);
+        return s + 'pt';
+    }
+
+    function updateLivePreview() {
+        var m = document.getElementById('message-area').value || "내용을 입력해주세요.";
+        var n = document.getElementById('input-name').value || "성함없음";
+        var c = document.getElementById('input-car').value || "차량번호";
+        var d = currentYear + "년 어느 날";
+        var fullText = "이 면허를 양수하시는 분에게!\n\n" + m;
+        document.getElementById('char-count').innerText = m.length + "/200자";
+        document.querySelectorAll('.f-card-content').forEach(p => p.innerText = fullText);
+        var finalPtSize = calculateFinalSize(m, currentFont);
+        var lp = document.getElementById('live-postcard');
+        lp.className = "postcard-shared " + currentBg;
+        
+        if(!lp.querySelector('.logo-right-wrap')) {
+            var logoDiv = document.createElement('div');
+            logoDiv.className = 'logo-right-wrap';
+            lp.prepend(logoDiv);
+        }
+
+        var lm = lp.querySelector('#live-msg');
+        lm.innerText = fullText; lm.className = "msg-area-shared " + currentFont; lm.style.fontSize = finalPtSize;
+        lp.querySelector('#live-footer').className = "footer-shared " + currentFont;
+        lp.querySelector('#live-footer').style.fontSize = finalPtSize; 
+        lp.querySelector('.info-shared').innerHTML = c + ' <span class="spacer"></span> 양도인 ' + n;
+        lp.querySelector('.date-shared').innerText = d;
+    }
+
+    function printNow() {
+        var lp = document.getElementById('live-postcard');
+        var size = lp.querySelector('#live-msg').style.fontSize;
+        [1,2,3].forEach(i => {
+            var p = document.getElementById('pu' + i);
+            p.innerHTML = '<div class="' + lp.className + ' postcard-print">' + lp.innerHTML + '</div>';
+            var msg = p.querySelector('.msg-area-shared');
+            msg.style.fontSize = size;
+            p.querySelector('.footer-shared').style.fontSize = size;
+        });
+        window.print();
+    }
+    window.onload = () => { handleStep1Update(); updateLivePreview(); };
+</script>
+</body>
+</html>
